@@ -32,4 +32,5 @@ The **Minimal menu** tab turns each screen on or off, and sets the size and the 
 - The song preview doesn't follow the song you pick in the new list.
 - The mod learns which songs are starred as you select them, so the Starred filter starts out empty.
 - A chapter the mod doesn't recognise is under Other.
-- Fan charts and Chapter 8's own song screen keep the original list.
+- Fan charts, chapters made only of songs from mods, and Chapter 8's own song screen keep the original list.
+- A message of the game itself may be hidden behind the new menu. Tap **Full menu** to see it.

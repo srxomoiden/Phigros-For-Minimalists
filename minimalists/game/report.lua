@@ -5,6 +5,7 @@ local report = {}
 
 local FILE = phigrospp.root .. "/report.txt"
 local faults = {}
+local described = {} -- the classes told, once as it takes long
 
 function report.fault(where, problem)
   problem = tostring(problem)
@@ -29,9 +30,11 @@ function report.write(app)
     end
   end
   for _, name in ipairs({ "SongSelectorItem", "ChapterInfo", "AddressableAudioSource" }) do
-    if app.session.songs then
-      try(lines, name, function() return (il2cpp.describe(CS[name]):gsub("  [^\n]*%->[^\n]*\n?", ""):gsub("%s+", " "):sub(1, 900)) end)
+    if app.session.songs and not described[name] then
+      described[name] = "?"
+      try({}, name, function() described[name] = (il2cpp.describe(CS[name]):gsub("  [^\n]*%->[^\n]*\n?", ""):gsub("%s+", " "):sub(1, 900)) end)
     end
+    if described[name] then lines[#lines + 1] = name .. ": " .. described[name] end
   end
   for _, f in ipairs(faults) do lines[#lines + 1] = "FAULT " .. f end
   local text = table.concat(lines, "\n")

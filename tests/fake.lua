@@ -294,22 +294,23 @@ end
 
 C.ChapterSelector = newClass("ChapterSelector", C.Behaviour, { _chapterInfos = NIL })
 C.ChapterInfo = newClass("ChapterInfo", C.Behaviour, { chapterCode = "" })
-C.ConfirmationPopup = newClass("ConfirmationPopup", C.Behaviour)
 C.SongSelector = newClass("SongSelector", C.Behaviour, { nowSong = 0, nowLevel = 0, songName = NIL, artist = NIL,
-  illustratorText = NIL, topBar = NIL, SongItems = NIL, locked = NIL, normalTriGrid = NIL, specialTriGrid = NIL, startButton = NIL })
+  illustratorText = NIL, topBar = NIL, SongItems = NIL, locked = NIL, normalTriGrid = NIL, specialTriGrid = NIL, startButton = NIL, onStart = false, startAnimation = NIL })
 
 fake.loaded, fake.log = {}, {}
 MEMBERS.ChapterSelector.LoadSongSelector = function(_, code)
   if fake.refuse then error("refused") end
   fake.loaded[#fake.loaded + 1] = code
 end
+fake.empty = {} -- the chapters that show something of their own instead of an empty list
 MEMBERS.ChapterSelector.OpenChapter = function(_, i) fake.turned = i end
-MEMBERS.ChapterSelector.Setting = function() fake.log[#fake.log + 1] = "settings" end
+MEMBERS.ChapterSelector.Setting = function() if fake.missing then error("no Setting") end fake.log[#fake.log + 1] = "settings" end
 MEMBERS.SongSelector.Setting = MEMBERS.ChapterSelector.Setting
 MEMBERS.SongSelector.Back = function() fake.log[#fake.log + 1] = "back" end
 MEMBERS.SongSelector.NormalStart = function(o)
   if not o.enabled then error("the list is asleep") end
   fake.log[#fake.log + 1] = "start " .. fake.really()
+  if not fake.declined then o.onStart = true; o.startAnimation:SetActive(true) end
 end
 local levels = { "EZ", "HD", "IN", "AT" }
 MEMBERS.SongSelector.SetLevel = function(o, l)
@@ -353,7 +354,7 @@ rawset(_G, "CS", setmetatable({
   UnityEngine = setmetatable(UE, { __index = function(_, k) error("no UnityEngine." .. k, 2) end }),
   SettingItemsManager = { InverseSlope = 0.2568 }, Lean = { Gui = { LeanPolygon = C.LeanPolygon } },
   AddressableImageLoader = C.AddressableImageLoader, ChapterSelector = C.ChapterSelector, ChapterInfo = C.ChapterInfo,
-  SongSelector = C.SongSelector, ConfirmationPopup = C.ConfirmationPopup, GameInformation = fake.information,
+  SongSelector = C.SongSelector, GameInformation = fake.information,
   SongSelectorItem = {}, AddressableAudioSource = {},
   IdBuilder = { BuildLowResImageId = function(id, l) return "low " .. id .. l end, BuildBlurImageId = function(id, l) return "blur " .. id .. l end,
     BuildCoverImageId = function(id, l) return "cover " .. id .. l end },
@@ -372,8 +373,9 @@ rawset(_G, "scene", function() return fake.at end)
 rawset(_G, "rks", function() return 13.54 end)
 rawset(_G, "touches", function() return fake.fingers or {} end)
 rawset(_G, "songs", function() return fake.songs end)
-rawset(_G, "song", function(id) for _, s in ipairs(fake.songs) do if s.id == id then return s end end end)
-rawset(_G, "records", function() return fake.records end)
+fake.custom = {} -- songs that mods add: song() has them, songs() hasn't
+rawset(_G, "song", function(id) if fake.custom[id] then return fake.custom[id] end for _, s in ipairs(fake.songs) do if s.id == id then return s end end end)
+rawset(_G, "records", function() fake.asked_records = (fake.asked_records or 0) + 1; return fake.records end)
 fake.settings = {}
 rawset(_G, "setting", function(label, default, o)
   assert(o.tab == "Minimal menu", "a setting without its tab")
@@ -449,13 +451,15 @@ function pp.unlocked(id, d)
   return s ~= nil and s.charts[d] ~= nil and not (fake.locks[id] or fake.locks[id .. "/" .. d])
 end
 -- what it said last is what it says for the same place, as the real one does
-local lastSong, lastLevel, lastId, lastName
+-- the items are looked up once a frame, as pages.lua does
+local lastSong, lastLevel, lastId, lastName, seen, seenAt
 local function item(sel) return sel.SongItems._size > sel.nowSong and sel.SongItems._items[sel.nowSong] end
 function pp.selected()
   local sel = everything(C.SongSelector)[1]
-  if not sel or sel.SongItems._size == 0 then return end
-  if sel.nowSong ~= lastSong or sel.nowLevel ~= lastLevel or fake.fresh then
-    local it = item(sel)
+  if seenAt ~= frame or fake.fresh then seenAt, lastSong, seen = frame, nil, sel and sel.SongItems end
+  if not sel or seen._size == 0 or fake.filling then return end
+  if sel.nowSong ~= lastSong or sel.nowLevel ~= lastLevel then
+    local it = seen._items[sel.nowSong]
     local id, name = it.id, it.levels[sel.nowLevel + 1]
     if not name then error("index out of range") end
     lastSong, lastLevel, lastId, lastName, fake.fresh = sel.nowSong, sel.nowLevel, id, name, nil
@@ -576,6 +580,8 @@ function fake.list(o)
     fake.stars[id] = not fake.stars[id] or nil
   end)
   if o.noFavourites then kill(state[corner].go) end
+  sel.startAnimation = C.GameObject("StartAnimation")
+  sel.startAnimation:SetActive(false)
   sel.locked = C.GameObject("Locked")
   sel.locked:SetActive(false)
   sel.normalTriGrid, sel.specialTriGrid = child(root, "TriGrid", 0, 0, 10, 10), child(root, "TriGrid2", 0, 0, 10, 10)
@@ -614,6 +620,7 @@ function fake.step(seconds)
       local id = pp.selected()
       fake.star.sprite = fake.stars[id] and sprites.filled or ui.icon("star")
     end
+    if fake.keys == 27 and fake.dialog then kill(fake.dialog); fake.dialog = nil end
     emit("update")
     for _, o in ipairs(dying) do kill(o) end
     dying = {}

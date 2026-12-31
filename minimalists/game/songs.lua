@@ -20,6 +20,13 @@ function songs.alive() return selector ~= nil and il2cpp.alive(selector) end
 -- the list fills in after its scene starts
 function songs.ready() return songs.alive() and phigrospp.selected() ~= nil end
 
+-- whether a chart is starting: the list stays on screen for some seconds of animation until the song loads
+function songs.starting()
+  if not songs.alive() then return false end
+  local animation = selector.startAnimation
+  return selector.onStart or animation ~= nil and il2cpp.alive(animation) and animation.activeSelf
+end
+
 function songs.canvas() return selector.topBar end
 
 function songs.code() return CS.GameInformation.nowChapterCode end
@@ -57,6 +64,14 @@ end
 
 -- the ids of the songs in the list
 function songs.ids() return map() end
+
+-- whether the list has a song of the game: those a mod adds have no records here, a list of them alone stays the game's
+function songs.known()
+  local own = {}
+  for _, s in ipairs(_G.songs()) do own[s.id] = true end
+  for _, id in ipairs(map()) do if own[id] then return true end end
+  return false
+end
 
 local function level(i, id, difficulty)
   selector.nowSong = i

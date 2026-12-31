@@ -54,7 +54,7 @@ function Songs.open(app)
   self.home, self.title = chapters.about(code)
   if view.starred then self.title = "Starred" end
   self.here = songs.ids()
-  self.all = charts.build(_G.songs(), records(), self.here)
+  self.all = charts.build(_G.songs(), app.records(), self.here, _G.song)
   assert(#self.all > 0, "the list has no chart")
   self.top, self.by = 1, {}
   for _, c in ipairs(self.all) do
@@ -125,7 +125,7 @@ end
 
 -- every chart of the game, for the search
 function Songs:every()
-  self.whole = self.whole or charts.build(_G.songs(), records())
+  self.whole = self.whole or charts.build(_G.songs(), self.app.records())
   return self.whole
 end
 
@@ -177,11 +177,23 @@ function Songs:pick(c, byHand)
       self.app.save()
     end
   end
-  self.picked = now()
+  self.picked, self.unsure = now(), 3
+end
+
+-- phigrospp.selected() knows the list of the frame it's first asked in, and picking may sort it: a pick is only sure
+-- on a later frame, and done again until then
+function Songs:sure()
+  if songs.current() == self.chart.key then
+    self.unsure = nil
+    return true
+  end
+  self.unsure = self.unsure - 1
+  if self.unsure > 0 then songs.pick(self.chart.key) else self.unsure = nil end
+  return false
 end
 
 function Songs:tapped(c)
-  if self.leaving then return end
+  if self.leaving or self.playing then return end
   if not self.by[c.key] then -- a song of another chapter: all of them have it
     self.app.session.preset = { key = c.key, query = self.view.query, filter = browse.empty() }
     self.leaving = now()
@@ -426,7 +438,7 @@ function Songs:drawHead()
     if self.leaving then return end
     self.leaving = now()
     songs.sleep(false)
-    songs.settings()
+    self.app.try("settings", songs.settings)
   end)
 end
 
@@ -434,7 +446,7 @@ function Songs:back_()
   if self.leaving then return end
   self.leaving = now()
   songs.sleep(false)
-  songs.back()
+  self.app.try("back", songs.back)
 end
 
 function Songs:search()
@@ -510,11 +522,17 @@ end
 function Songs:play()
   if self.leaving or self.none then return end
   if self.lock then return toast("This chart is locked, the game's own list shows how to open it") end
-  if songs.current() ~= self.chart.key then self:pick(self.chart, false) end
-  self.view.key = self.chart.key
-  self.app.started = now()
-  self:close()
-  songs.start()
+  self.view.key, self.playing, self.unsure = self.chart.key, true, 3
+end
+
+-- starts the chart once it's sure to be the one shown
+function Songs:start()
+  if self:sure() then
+    self.app.start()
+  elseif not self.unsure then
+    self.playing = nil
+    toast("The game's list has another chart picked, pick this one again")
+  end
 end
 
 -- the real buttons: ours are drawn where they are, and a tap goes through to them
@@ -596,7 +614,7 @@ function Songs:look()
     or (star == nil) ~= (self.star == nil)
   self.switches, self.sides = switches, sides
   local picked = self.by[songs.current()]
-  if picked and picked ~= self.chart then -- something else than this screen picked it
+  if picked and picked ~= self.chart and not self.unsure then -- something else than this screen picked it
     self.chart, self.filled = picked, nil
     self:drawAbout()
     self:slide()
@@ -615,7 +633,15 @@ function Songs:update()
     if t - self.leaving > PATIENCE then self.leaving = nil end -- the game stayed
     return
   end
-  songs.sleep(true)
+  if self.playing then return self:start() end
+  -- the game's loading screen waits for the list to run: it does until a touch gets to this screen, then it would
+  -- scroll with it
+  local dragged = self.sat and self.sat ~= self.list:y() and #touches() > 0
+  if not self.asleep and (self.s.touched or dragged) then
+    self.asleep, self.unsure = true, self.unsure or 3
+  end
+  if self.asleep then songs.sleep(true) end
+  if self.unsure then self:sure() end
   self.scene.update()
   if self.shown ~= self.app.sky() then self:drawSky() end
   if self.glide then
@@ -625,6 +651,7 @@ function Songs:update()
     if f >= 1 then self.glide = nil end
   end
   self:slide()
+  self.sat = self.list:y()
   self.s:keep()
   if not self.looked or t - self.looked > LOOK or self.s:used(touches()) then
     self.looked = t

@@ -15,7 +15,7 @@ local Menu = {}
 Menu.__index = Menu
 
 local OPENING = 0.25 -- seconds a strip takes to open
-local PATIENCE = 4 -- seconds the game has to leave for a chapter
+local PATIENCE = 6 -- seconds the game has to leave for a chapter
 local LOOK = 0.5 -- between two looks at the buttons of mods
 local DIM = { 1, 1, 1, 0.8 }
 
@@ -174,8 +174,9 @@ function Menu:enter(c)
   end
   app.mem.chapter = c.code
   app.save()
-  self.leaving, self.going = now(), code
   self:shut()
+  if c.count ~= 0 then self.leaving = now() end -- an empty one shows a page over this screen instead
+  self.going = code
   local ok, problem = pcall(chapters.open, code)
   if not ok then
     app.fault("opening " .. code, problem)
@@ -187,6 +188,7 @@ end
 function Menu:stay()
   local code = self.going
   self.app.classic("This chapter opens from the game's own menu")
+  self.app.session.slow = true -- unless it comes after all
   pcall(chapters.turn, code)
 end
 
@@ -227,7 +229,7 @@ function Menu:drawDock()
   button(d.settings, "Settings", icons.gear, false, function()
     if self.leaving then return end
     self:shut()
-    chapters.settings()
+    self.app.try("settings", chapters.settings)
   end)
 end
 

@@ -19,9 +19,9 @@ local function grade(record)
   return "F"
 end
 
--- songs and records are songs() and records(), ids the songs to list (every one if nil). also returns the ids that
--- aren't in songs
-function charts.build(songs, records, ids)
+-- songs and records are songs() and records(), ids the songs to list (every one if nil), other(id) gives a song that
+-- isn't in songs, one of a mod. also returns the ids that are nowhere
+function charts.build(songs, records, ids, other)
   local best = {}
   for _, r in ipairs(records) do best[r.id .. "/" .. r.difficulty] = r end
 
@@ -59,7 +59,8 @@ function charts.build(songs, records, ids)
   end
   if ids then
     for _, id in ipairs(ids) do
-      if byId[id] then add(byId[id]) else missing[#missing + 1] = id end
+      local s = byId[id] or other and other(id)
+      if s then add(s) else missing[#missing + 1] = id end
     end
   else
     for _, s in ipairs(songs) do add(s) end

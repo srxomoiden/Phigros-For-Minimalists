@@ -38,6 +38,7 @@ function app.sky(kind) return sky(kind) end
 
 local current, wants, shown, since -- the screen there is, the one to open, what on("songs") told, and when it was asked
 local link -- the button back to the new menu
+local best -- records(), slow to read, until a song may have changed them
 
 local function shut()
   local s = current
@@ -45,6 +46,29 @@ local function shut()
   if s then pcall(s.close, s) end
   local left = stage.current()
   if left then pcall(left.close, left) end
+end
+
+function app.records()
+  best = best or records()
+  return best
+end
+
+-- runs a function of the game's. without it the player gets the game's own screen, whose button does the same
+function app.try(what, fn)
+  local ok, problem = pcall(fn)
+  if ok then return end
+  report.fault(what, problem)
+  local why = "That didn't work, the game's own screen can"
+  if scene() == "ChapterSelector" then return app.classic(why) end
+  shut()
+  toast(why)
+end
+
+-- starts the chart that's picked: the screen gives way to the game's animation, and is back if nothing starts
+function app.start()
+  shut()
+  app.started = { since = now() }
+  app.try("play", songs.start)
 end
 
 -- runs what's a screen's. when it fails, that screen is the game's own again until the mod is loaded anew
@@ -86,6 +110,9 @@ end
 on("scene", function(name)
   current, wants, shown, link, app.started = nil, nil, nil, nil, nil
   backdrop.now = nil
+  if name ~= "ChapterSelector" and name ~= "SongSelector" then best = nil end
+  if name == "SongSelector" and app.session.slow then app.session.classic = false end
+  app.session.slow = nil
   if name == "ChapterSelector" and newMenu() and not app.session.broken.menu then
     if app.session.classic then app.guard("link", app.classic) else wants, since = "menu", now() end
   end
@@ -100,6 +127,8 @@ on("songs", function(screen)
   end
 end)
 
+local filled -- when the list was first seen with songs
+
 local function open()
   if wants == "menu" then
     if now() - since < 0.05 then return end -- the buttons of mods are made as the scene opens
@@ -110,11 +139,19 @@ local function open()
     end)
   elseif wants == "songs" then
     if not songs.alive() then songs.open(shown) end
-    if not songs.ready() then
-      if now() - since > 20 then wants = nil end -- an empty list
+    if songs.starting() then -- a replay or a room starts its chart as soon as the list is there
+      wants, app.started = nil, { since = now() }
       return
     end
-    wants = nil
+    if not songs.ready() then
+      if now() - since > 20 then wants = nil end -- an empty list
+      filled = nil
+      return
+    end
+    filled = filled or now()
+    if now() - filled < 0.1 then return end
+    wants, filled = nil, nil
+    if not songs.known() then return end
     app.guard("songs", function()
       backdrop.look()
       current = Songs.open(app)
@@ -125,19 +162,36 @@ end
 
 -- whether something of the game's or of Phigros++ is over the screen, that an overlay would hide
 local asked, popup = 0, false
+local covered = false -- whether a page or a dialog was over the screen at the end of the last frame
+local POPUPS = { "ConfirmationPopup(Clone)", "ConfirmationPopup" }
 local function hidden()
   if now() - asked > 0.3 then
     asked = now()
-    popup = UE.Object.FindObjectOfType(CS.ConfirmationPopup) ~= nil
+    popup = false
+    -- mods don't get the class, only names
+    for _, name in ipairs(POPUPS) do popup = popup or UE.GameObject.Find(name) ~= nil end
   end
   return popup or phigrospp.ui.paging()
 end
 
+-- whether one of Phigros++'s own screens is open over the menus, which Back is for
+local function viewed()
+  for _, name in ipairs({ "room", "friends", "fancharts", "editor", "results", "news" }) do
+    if UE.GameObject.Find(("phigrospp-%s/phigrospp-%s"):format(name, name)) then return true end
+  end
+  return false
+end
+
 on("update", function()
   if wants then return open() end
-  if app.started and now() - app.started > 5 and scene() == "SongSelector" then -- the chart didn't start
-    app.started = nil
-    wants, since = "songs", now()
+  if app.started then
+    local a = app.started
+    if songs.starting() then a.since, a.seen = now(), true end
+    -- the animation can end some time before the song loads
+    if now() - a.since > (a.seen and 10 or 1.5) and not phigrospp.ui.paging() and not il2cpp.alive(phigrospp.ui.dialog) then
+      app.started = nil
+      if scene() == "SongSelector" and newSongs() then wants, since = "songs", now() end
+    end
     return
   end
   local s = current
@@ -147,11 +201,18 @@ on("update", function()
       current = nil
       return
     end
+    if s.s.name == "songs" and songs.starting() then -- something else started a chart
+      app.started = { since = now(), seen = true }
+      return shut()
+    end
     local over = hidden()
+    -- what's over the screen gets Back first, and closes on it before this runs
+    local mine = not covered
+    covered = over or il2cpp.alive(phigrospp.ui.dialog)
     if over == s.s.on then s:cover(over) end
     if over then return end
     s:update()
-    if current == s and UE.Input.GetKeyDown(27) and not il2cpp.alive(phigrospp.ui.dialog) then s:leave() end
+    if current == s and mine and not covered and UE.Input.GetKeyDown(27) and not viewed() then s:leave() end
   end)
 end)
 

@@ -144,6 +144,7 @@ end
 -- makes a shape a button. an error in what it runs is the screen's
 function Stage:tap(shape, fn, sound)
   ui.tappable(shape, function()
+    self.touched = true
     if self:alive() then self.app.guard(self.name, fn) end
   end, sound)
   return shape
@@ -207,6 +208,7 @@ function Stage:lay(real, rect)
   local l = { t = real, hole = hole }
   local at, scale = real.anchoredPosition, real.localScale
   l.was = { at = { at.x, at.y }, scale = { scale.x, scale.y, scale.z } }
+  if not real.gameObject.activeInHierarchy then return end
   self.laid[#self.laid + 1] = l
   -- its place in its own canvas, which fills the screen like this one
   local root = real:GetComponentInParent(il2cpp.typeof(UE.Canvas)).rootCanvas.transform
@@ -222,12 +224,9 @@ function Stage:lay(real, rect)
   local c = real:TransformPoint({ own.m_XMin + own.m_Width / 2, own.m_YMin + own.m_Height / 2, 0 })
   l.at = { 2 * middle.x - c.x, 2 * middle.y - c.y, middle.z }
   put(l)
-  if real.gameObject.activeInHierarchy then
-    l.canvas = real.gameObject:AddComponent(UE.Canvas)
-    l.canvas.overrideSorting, l.canvas.sortingOrder = true, OVER
-    l.caster = real.gameObject:AddComponent(UE.UI.GraphicRaycaster)
-  end
-  return l
+  l.canvas = real.gameObject:AddComponent(UE.Canvas)
+  l.canvas.overrideSorting, l.canvas.sortingOrder = true, OVER
+  l.caster = real.gameObject:AddComponent(UE.UI.GraphicRaycaster)
 end
 
 -- the real buttons back where they were, the last first as one can hang on another

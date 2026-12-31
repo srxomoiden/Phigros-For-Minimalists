@@ -20,7 +20,7 @@ end
 T.test("the list opens on the chart the game had, over the whole of the game's screen", function()
   forget(); open(); clean()
   for _, w in ipairs({ "Filter", "By level", "Play", "Mirror", "Practice", "Modifiers", "RKS 13.540" }) do T.ok(fake.has(w), w) end
-  T.eq(fake.selector.enabled, false); T.ok(app.session.songs)
+  T.ok(app.session.songs)
 end)
 T.test("a row tapped is the chart the game has", function()
   forget(); open(); press("beta"); T.ok(fake.really():find("^B.0/")); T.ok(fake.has("beta")); clean()
@@ -29,7 +29,43 @@ T.test("Play starts that chart, once, with the game's list awake and the mod's s
   forget(); open(); press("beta"); fake.log = {}; local chart = fake.really()
   press("Play"); T.eq(fake.log, { "start " .. chart }); T.eq(fake.screens(), 0); T.ok(fake.selector.enabled); clean()
 end)
-T.test("a chart that doesn't start brings the list back", function() fake.step(6); T.ok(fake.has("Filter")); clean() end)
+T.test("while it starts nothing comes over it, however long that takes", function()
+  fake.step(9); T.eq(fake.screens(), 0); T.ok(fake.selector.enabled)
+end)
+T.test("a chart that doesn't start brings the list back", function()
+  forget(); open(); fake.declined = true; press("Play"); fake.declined = nil; T.eq(fake.screens(), 0); fake.step(2.5); T.ok(fake.has("Filter")); clean()
+end)
+T.test("one that Phigros++ starts itself isn't covered, before the list opened or after", function()
+  forget(); app.session.view = nil; fake.list({ code = "AllSong" }); fake.selector.startAnimation:SetActive(true); fake.step(3); T.eq(fake.screens(), 0)
+  open(); fake.selector.onStart = true; fake.step(0.1); T.eq(fake.screens(), 0); T.ok(fake.selector.enabled); clean()
+end)
+T.test("the game's list is awake until the player touches the new one, as the loading screen waits for it", function()
+  forget(); open(); fake.step(3); T.ok(fake.selector.enabled); press("beta"); T.eq(fake.selector.enabled, false); T.ok(fake.really():find("^B.0/")); clean()
+end)
+T.test("a dialog's Back closes the dialog alone", function()
+  forget(); open(); fake.dialog = CS.UnityEngine.GameObject("d"); fake.step(0.1); fake.log = {}
+  fake.key(27); T.eq(fake.log, {}); fake.step(0.5); fake.key(27); T.eq(fake.log, { "back" })
+end)
+T.test("a chapter of songs from a mod keeps the game's list, quietly; a mixed one lists them", function()
+  fake.custom["Z.0"] = { id = "Z.0", name = "Mine", composer = "Me", illustrator = "I", charts = { IN = { constant = 12 } } }
+  forget(); open({ code = "Editor", songs = { "Z.0" } }); T.eq(fake.screens(), 0); T.eq(app.session.broken, {}); clean()
+  open({ code = "AllSong", songs = { "A.0", "Z.0" } }); T.ok(fake.has("Mine")); press("Mine"); T.eq(fake.really(), "Z.0/IN"); fake.custom = {}; clean()
+end)
+T.test("Play starts the chart shown although the game sorted its list again", function()
+  for _, drift in ipairs({ false, true }) do
+    fake.resort, fake.drift = true, drift
+    for _, name in ipairs({ "beta", "Alpha", "黒い" }) do
+      forget(); open(); press("By level"); press(name); fake.log = {}
+      local id = ({ beta = "B.0", Alpha = "A.0", ["黒い"] = "E.0" })[name]
+      press("Play"); T.eq(#fake.log, 1); T.ok(fake.log[1]:find("start " .. id, 1, true), fake.log[1])
+    end
+  end
+  fake.resort, fake.drift = nil, nil; clean()
+end)
+T.test("records are asked again only after a song", function()
+  forget(); fake.leave("Level"); open(); local n = fake.asked_records
+  fake.menu(); fake.step(0.2); open(); T.eq(fake.asked_records, n); fake.leave("Level"); open(); T.eq(fake.asked_records, n + 1)
+end)
 T.test("every row and difficulty picks its own chart, also when the game sorts its list again", function()
   for _, resort in ipairs({ false, true }) do for _, drift in ipairs({ false, true }) do
     fake.resort, fake.drift = resort, drift
@@ -37,6 +73,7 @@ T.test("every row and difficulty picks its own chart, also when the game sorts i
     local screen = require("ui.songs")
     for _, s in ipairs(fake.songs) do for _, d in ipairs({ "EZ", "HD", "IN", "AT" }) do if s.charts[d] then
       local ok = require("game.songs").pick(s.id .. "/" .. d)
+      fake.step(); if fake.really() ~= s.id .. "/" .. d then require("game.songs").pick(s.id .. "/" .. d); fake.step() end
       T.ok(ok, s.id .. d); T.eq(fake.really(), s.id .. "/" .. d) end
     end end
   end end
@@ -169,4 +206,9 @@ T.test("the cover goes from the top to the foot of the right side, on tablets to
     T.near(tall, d[2], 0.5)
   end
   fake.W, fake.H, fake.dpi = 2340, 1080, 476
+end)
+T.test("Back with a room or the friends open is theirs", function()
+  app.session.broken, fake.faults = {}, {}
+  forget(); open(); local view = fake.child(CS.UnityEngine.GameObject("phigrospp-room").transform, "phigrospp-room", 0, 0, 10, 10); fake.log = {}
+  fake.key(27); T.eq(fake.log, {}); fake.kill(view.gameObject); fake.key(27); T.eq(fake.log, { "back" })
 end)
