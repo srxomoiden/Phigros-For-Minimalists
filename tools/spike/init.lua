@@ -191,7 +191,7 @@ function probes.S4()
     found = infos[i]:GetComponentsInChildren(il2cpp.typeof(UE.UI.Image), true)
     for j = 0, #found - 1 do
       local s = found[j].sprite
-      if s and s.rect.m_Width > 200 then pictures[#pictures + 1] = ("%s=%s %dx%d"):format(found[j].name, s.name, s.rect.m_Width, s.rect.m_Height) end
+      if s and s.rect.m_Width > 200 then pictures[#pictures + 1] = ("%s=%s %.0fx%.0f"):format(found[j].name, s.name, s.rect.m_Width, s.rect.m_Height) end
     end
     say("S4", ok, "%d %s, %s songs, on %s | %s | %s", i, code, size, infos[i].gameObject.activeSelf, table.concat(texts, "; "),
       table.concat(pictures, "; "))
