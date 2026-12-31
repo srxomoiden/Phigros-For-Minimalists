@@ -2,7 +2,7 @@
 
 A quieter main menu and a song list that finds songs, for Phigros++.
 
-This is an **alpha**. It has been tried in a simulated game on a PC, not yet on a phone. When something goes wrong, the mod steps aside and shows the game's original screen.
+This is an **alpha**. It is tested in a simulated game on a PC, and is being tried on a phone for the first time. When something goes wrong, the mod steps aside and shows the game's original screen.
 
 ## What it changes
 

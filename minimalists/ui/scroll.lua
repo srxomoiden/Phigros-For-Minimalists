@@ -2,6 +2,7 @@
 -- scrolled: what's in it is placed by whoever made it, with at()
 local UE = CS.UnityEngine
 local ui = phigrospp.ui
+local report = require("game.report")
 local scroll = {}
 
 local Scroll = {}
@@ -35,7 +36,7 @@ function Scroll:most() return math.max(0, self.height - self.r.h) end
 function Scroll:y() return self.content.anchoredPosition.y end
 
 function Scroll:to(y)
-  self.bar.velocity = { 0, 0 }
+  report.soft("stopping a scroll", function() self.bar.velocity = { 0, 0 } end)
   self.content.anchoredPosition = { 0, math.max(0, math.min(self:most(), y)) }
 end
 

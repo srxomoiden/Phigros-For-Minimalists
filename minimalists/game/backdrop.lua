@@ -2,6 +2,7 @@
 -- game's own is touched
 local UE = CS.UnityEngine
 local ui = phigrospp.ui
+local report = require("game.report")
 local backdrop = {}
 
 backdrop.KINDS = { "Same as game", "Lights", "Grid", "Special grid", "None" }
@@ -17,12 +18,19 @@ end
 
 backdrop.disc = disc
 
+-- the moving part of the game's grid is in its material
+local function dress(image, from)
+  report.soft("material of the grid", function() image.material = from.material end)
+  report.soft("kind of the grid", function() image.type = from.type end)
+end
+
 local function keep(kind, image)
   if held[kind] and il2cpp.alive(held[kind]) or not (image and il2cpp.alive(image)) then return end
   local go = UE.GameObject("minimalists-" .. kind)
   go:SetActive(false)
   local copy = go:AddComponent(UE.UI.Image)
-  copy.sprite, copy.material, copy.color, copy.type = image.sprite, image.material, image.color, image.type
+  copy.sprite, copy.color = image.sprite, image.color
+  dress(copy, image)
   UE.Object.DontDestroyOnLoad(go)
   held[kind] = copy
 end
@@ -34,12 +42,14 @@ end
 -- looks at what the scene has, and which one the game shows there
 function backdrop.look()
   local now = "Lights"
-  pcall(function()
+  report.soft("backgrounds of the game", function()
     local list = UE.Object.FindObjectOfType(CS.SongSelector)
     if list then
-      keep("Grid", list.normalTriGrid)
-      keep("Special grid", list.specialTriGrid)
-      now = shown(list.specialTriGrid) and "Special grid" or shown(list.normalTriGrid) and "Grid" or now
+      local grid = report.soft("grid of the list", function() return list.normalTriGrid end)
+      local special = report.soft("special grid of the list", function() return list.specialTriGrid end)
+      keep("Grid", grid)
+      keep("Special grid", special)
+      now = shown(special) and "Special grid" or shown(grid) and "Grid" or now
     else
       local grid = UE.GameObject.Find("TriGrid")
       local image = grid and grid:GetComponent(UE.UI.Image)
@@ -96,11 +106,12 @@ function backdrop.show(s, group, choice)
   elseif kind == "Grid" or kind == "Special grid" then
     local from = held[kind]
     if from and il2cpp.alive(from) and from.sprite then
-      local size = from.sprite.rect
+      local size = report.soft("size of the grid", function() return from.sprite.rect end, { m_Width = 1920, m_Height = 1080 })
       local scale = math.max(s.W / size.m_Width, 1080 / size.m_Height)
       local image = ui.rect(group, "minimalists-grid", { s.W / 2, 540 }, { size.m_Width * scale, size.m_Height * scale },
         { 1, 1, 1, 1 }, { 0.5, 0.5 })
-      image.sprite, image.material, image.type = from.sprite, from.material, from.type
+      image.sprite = from.sprite
+      dress(image, from)
       local c = from.color
       image.color = { c.r, c.g, c.b, 1 }
     else

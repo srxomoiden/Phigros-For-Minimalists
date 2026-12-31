@@ -3,7 +3,7 @@ local UE = CS.UnityEngine
 local catalog = require("logic.catalog")
 local chapters = require("game.chapters")
 local names = require("data.mods")
-local stage = require("game.stage")
+local stage, report = require("game.stage"), require("game.report")
 local songs = {}
 
 local LEVELS = { "EZ", "HD", "IN", "AT" }
@@ -23,7 +23,7 @@ function songs.ready() return songs.alive() and phigrospp.selected() ~= nil end
 -- whether a chart is starting: the list stays on screen for some seconds of animation until the song loads
 function songs.starting()
   if not songs.alive() then return false end
-  local animation = selector.startAnimation
+  local animation = report.soft("start animation", function() return selector.startAnimation end)
   return selector.onStart or animation ~= nil and il2cpp.alive(animation) and animation.activeSelf
 end
 
@@ -189,6 +189,12 @@ function songs.sides()
   end
   table.sort(list, function(a, b) return a.x > b.x end)
   return list
+end
+
+-- a screen can do without the buttons of others: when they can't be read it has none, and the report tells
+for name, none in pairs({ switches = {}, sides = {}, star = false }) do
+  local read = songs[name]
+  songs[name] = function() return report.soft("the " .. name, read, none or nil) end
 end
 
 return songs

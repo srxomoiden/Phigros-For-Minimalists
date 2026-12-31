@@ -212,3 +212,31 @@ T.test("Back with a room or the friends open is theirs", function()
   forget(); open(); local view = fake.child(CS.UnityEngine.GameObject("phigrospp-room").transform, "phigrospp-room", 0, 0, 10, 10); fake.log = {}
   fake.key(27); T.eq(fake.log, {}); fake.kill(view.gameObject); fake.key(27); T.eq(fake.log, { "back" })
 end)
+T.test("both screens work on a game without the members nothing shows it has", function()
+  app.session.broken, fake.faults, fake.toasts = {}, {}, {}
+  fake.reset(); fake.menu(); forget(); fake.list({ code = "AllSong", sky = "Grid" }); fake.stripped = true
+  app.sky("Grid"); app.mem.chapter = "Legacy"; fake.menu({ grid = true }); fake.step(0.5); T.ok(fake.has("Full menu")); press("Mods", "Rooms"); T.eq(fake.taps.users, 1)
+  open(); T.ok(fake.has("Filter")); press("beta"); T.ok(fake.really():find("^B.0/")); fake.tap(300, 700); fake.log = {}; press("Play")
+  T.eq(#fake.log, 1); T.eq(fake.toasts, {}); T.eq(app.session.broken, {})
+  fake.stripped = nil; app.sky("Same as game"); fake.faults = {}
+end)
+T.test("words too long for their room get smaller, then are cut, and never leave it", function()
+  local s = { W = 2340 }
+  fake.songs = { { id = "L.0", name = ("Long name "):rep(12), composer = "C", illustrator = "I", charts = { IN = { constant = 12 } } } }
+  forget(); open({ code = "AllSong", songs = { "L.0" } }); local n = 0
+  for _, t in ipairs(fake.everything("Text")) do
+    if t.name == "minimalists-words" and t.text:find("^Long") then n = n + 1; T.ok(t.preferredWidth <= t.transform.sizeDelta.x + 1, t.text); T.ok(t.text:find("…$")) end
+  end
+  T.ok(n >= 2); fake.reset()
+end)
+T.test("the real 1356x610 screen", function()
+  fake.W, fake.H, fake.dpi = 1356, 610, 480; forget(); open(); T.ok(fake.has("Filter")); press("beta"); fake.log = {}; press("Play"); T.eq(#fake.log, 1)
+  fake.menu(); fake.step(0.3); press("Mods", "Editor"); T.eq(fake.taps.pencil, 1); fake.W, fake.H, fake.dpi = 2340, 1080, 476; clean()
+end)
+T.test("buttons that can't be read leave the screens without them, not closed", function()
+  app.session.broken, fake.faults, fake.toasts = {}, {}, {}
+  local g = require("game.songs"); forget()
+  fake.list({ code = "AllSong" }); fake.kill(CS.UnityEngine.GameObject.Find("Mirror")); fake.step(0.5)
+  T.ok(fake.has("Filter")); T.ok(not fake.has("Mirror")); T.eq(g.switches(), {}); fake.settings["Share a report"](); clean()
+  T.ok(fake.shared:find("without the switches"))
+end)

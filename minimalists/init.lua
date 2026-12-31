@@ -19,7 +19,7 @@ local sky = setting("Background", "Same as game", {
   "Same as game", "Lights", "Grid", "Special grid", "None", tab = "Minimal menu" })
 button("Share a report", function() phigrospp.share(report.last()) end, TAB)
 
-local app = { version = "0.1.0-alpha.1", session = { broken = {} }, fault = report.fault }
+local app = { version = "0.1.0-alpha.2", session = { broken = {} }, fault = report.fault }
 do
   local ok, text = pcall(function() return phigrospp.exists(FILE) and phigrospp.read(FILE) or "" end)
   app.mem = memory.read(ok and text or "")
@@ -28,8 +28,8 @@ end
 function app.save() pcall(phigrospp.write, FILE, memory.write(app.mem)) end
 
 function app.size()
-  local area = UE.Screen.safeArea
   local W, H = UE.Screen.width, UE.Screen.height
+  local area = report.soft("safe area", function() return UE.Screen.safeArea end, { m_XMin = 0, m_Width = W })
   return metrics.of({ width = W, height = H, dpi = UE.Screen.dpi, left = area.m_XMin, right = W - area.m_XMin - area.m_Width },
     size(), CS.SettingItemsManager.InverseSlope)
 end

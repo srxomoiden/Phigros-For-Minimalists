@@ -3,6 +3,10 @@
 local fake = { changes = 0, toasts = {}, faults = {}, emitted = {}, files = {}, W = 2340, H = 1080, dpi = 476, notch = 0 }
 local fixtures = require("fixtures")
 
+-- members nothing shows a device has: a build of the game only keeps what it uses. fake.stripped takes them away
+fake.doubtful = { resizeTextForBestFit = true, resizeTextMinSize = true, resizeTextMaxSize = true, velocity = true,
+  safeArea = true, material = true, type = true, normalTriGrid = true, specialTriGrid = true, startAnimation = true }
+
 -- objects -----------------------------------------------------------------------------------------------------------
 
 local clock, frame, handlers, clicks, roots, dying = 0, 0, {}, {}, {}, {}
@@ -47,6 +51,7 @@ local state = setmetatable({}, { __mode = "k" })
 local object = {}
 object.__index = function(o, k)
   local s = state[o]
+  if fake.stripped and fake.doubtful[k] then error(s.class.name .. " has no member " .. k, 2) end
   if s.dead then error(("%s of a dead %s"):format(tostring(k), s.class.name), 2) end
   local get = lookup(s.class, "get", k)
   if get then return get(o, s) end
@@ -58,6 +63,7 @@ object.__index = function(o, k)
 end
 object.__newindex = function(o, k, v)
   local s = state[o]
+  if fake.stripped and fake.doubtful[k] then error(s.class.name .. " has no writable member " .. k, 2) end
   if s.dead then error(("%s of a dead %s"):format(tostring(k), s.class.name), 2) end
   local set = lookup(s.class, "set", k)
   if set then return set(o, v, s) end
@@ -115,7 +121,8 @@ end
 
 local function goOf(o) return state[o].class == C.GameObject and o or state[o].go end
 MEMBERS.Component.GetComponent = function(o, c) return component(goOf(o), c)[1] end
-MEMBERS.Component.GetComponentInParent = function(o, c)
+MEMBERS.Component.GetComponentInParent = function(o, c, inactive)
+  assert(inactive ~= nil, "GetComponentInParent: no overload takes (table)") -- the form Phigros++ itself uses
   local t = trans(o)
   while t do
     local found = component(state[t].go, c)[1]
@@ -123,7 +130,9 @@ MEMBERS.Component.GetComponentInParent = function(o, c)
     t = state[t].up
   end
 end
-MEMBERS.Component.GetComponentsInChildren = function(o, c, inactive) return array(component(goOf(o), c, true, inactive)) end
+-- a device: components only have the generic one, objects take a type
+MEMBERS.Component.GetComponentsInChildren = function() error("GetComponentsInChildren: no overload takes (userdata, boolean)", 2) end
+local function inChildren(o, c, inactive) return array(component(goOf(o), c, true, inactive)) end
 
 local function attach(t, up, at)
   fake.changes = fake.changes + 1
@@ -201,7 +210,7 @@ C.GameObject = newClass("GameObject", C.Object, {}, {
   activeInHierarchy = function(o) return active(o) end, gameObject = function(o) return o end,
 })
 MEMBERS.GameObject.GetComponent = MEMBERS.Component.GetComponent
-MEMBERS.GameObject.GetComponentsInChildren = MEMBERS.Component.GetComponentsInChildren
+MEMBERS.GameObject.GetComponentsInChildren = inChildren
 MEMBERS.GameObject.SetActive = function(o, on) state[o].active, fake.changes = on, fake.changes + 1 end
 MEMBERS.GameObject.Find = function(path)
   local first, rest = path:match("^([^/]+)/?(.*)$")
@@ -310,7 +319,7 @@ MEMBERS.SongSelector.Back = function() fake.log[#fake.log + 1] = "back" end
 MEMBERS.SongSelector.NormalStart = function(o)
   if not o.enabled then error("the list is asleep") end
   fake.log[#fake.log + 1] = "start " .. fake.really()
-  if not fake.declined then o.onStart = true; o.startAnimation:SetActive(true) end
+  if not fake.declined then o.onStart = true; if not fake.stripped then o.startAnimation:SetActive(true) end end
 end
 local levels = { "EZ", "HD", "IN", "AT" }
 MEMBERS.SongSelector.SetLevel = function(o, l)
@@ -341,6 +350,7 @@ fake.information = { main = information, nowChapterCode = "AllSong", nextScene =
 local UE = {
   Object = C.Object, GameObject = C.GameObject, Transform = C.Transform, RectTransform = C.RectTransform, Canvas = C.Canvas, CanvasGroup = C.CanvasGroup,
   Screen = setmetatable({}, { __index = function(_, k)
+    if fake.stripped and fake.doubtful[k] then error("Screen has no member " .. k, 2) end
     if k == "width" then return fake.W elseif k == "height" then return fake.H elseif k == "dpi" then return fake.dpi
     elseif k == "safeArea" then return { m_XMin = fake.notch, m_YMin = 0, m_Width = fake.W - 2 * fake.notch, m_Height = fake.H } end
     error("no Screen." .. k)
@@ -492,7 +502,9 @@ local function canvas(name, order)
   return go.transform
 end
 
+local strip
 local function clear()
+  strip, fake.stripped = fake.stripped, nil -- the scene itself is made with them
   for _, r in ipairs({ table.unpack(roots) }) do if not state[state[r].go].kept then kill(state[r].go) end end
   dying, fake.selector, fake.fingers, fake.paging, fake.dialog = {}, nil, nil, nil, nil
 end
@@ -532,6 +544,7 @@ function fake.menu(o)
   selector._chapterInfos = array(infos)
   if o.grid then child(root, "TriGrid", 0, 0, 10, 10).sprite = { rect = { m_Width = 1000, m_Height = 500 } } end
   fake.setTabs(o.tabs or { "users", "search", "pencil", "trophy" })
+  fake.stripped = strip
   emit("scene", "ChapterSelector")
 end
 
@@ -604,11 +617,12 @@ function fake.list(o)
   fake.lastSwitch = mirror
   fake.addSwitch("Practice")
   fake.addSwitch("Modifiers")
+  fake.stripped = strip
   emit("scene", "SongSelector")
   emit("songs", { play = sel.startButton, mirror = mirror, locked = function() return sel.locked.activeSelf end })
 end
 
-function fake.leave(name) clear(); fake.at = name; emit("scene", name) end
+function fake.leave(name) clear(); fake.stripped = strip; fake.at = name; emit("scene", name) end
 
 -- time and fingers -------------------------------------------------------------------------------------------------------
 

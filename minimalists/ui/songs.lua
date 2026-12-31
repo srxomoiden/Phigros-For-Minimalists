@@ -231,11 +231,11 @@ function Songs:drawList()
     local slot = { group = g }
     slot.lit = s:bar(g, down(0, 0, w, h), { 1, 1, 1, 1 })
     slot.cover = s:picture(g, down(0, 0, cover, h), nil, 0)
-    local right = w - px(m, 154)
+    local right = w - px(m, 136)
     local room = right - cover - px(m, 28)
     slot.name = s:words(g, x(cover + px(m, 20), h * 0.37), 1080 + h * 0.37, px(m, 20), "", nil, "l", room, true)
     slot.sub = s:words(g, x(cover + px(m, 20), h * 0.75), 1080 + h * 0.75, px(m, 15), "", nil, "l", room)
-    slot.level = s:words(g, x(w - px(m, 62), h / 2), 1080 + h / 2, px(m, 17), "", nil, "r", px(m, 92))
+    slot.level = s:words(g, x(w - px(m, 62), h / 2), 1080 + h / 2, px(m, 17), "", nil, "r", px(m, 74))
     slot.grade = s:words(g, x(w - px(m, 32), h / 2), 1080 + h / 2, px(m, 22), "", nil, "c", px(m, 54), true)
     s:zone(g, down(0, 0, w, h), function()
       local c = self.rows[slot.index]
@@ -264,12 +264,16 @@ function Songs:fill(slot, i)
   elseif not self.by[c.key] then
     below = below .. (below ~= "" and "  " or "") .. "In All songs"
   end
-  slot.name.text, slot.name.color = c.name, colour
-  slot.sub.text, slot.sub.color = below, on and BLACK or DIM
-  slot.level.text, slot.level.color = ("%s %.1f"):format(c.difficulty, c.constant), colour
-  slot.grade.fontSize = math.floor(px(self.m, c.grade and 22 or 16))
-  slot.grade.resizeTextMaxSize = slot.grade.fontSize
-  slot.grade.text, slot.grade.color = c.grade or "New", on and BLACK or ink(c)
+  local s, m = self.s, self.m
+  if slot.key ~= c.key .. below then -- measuring takes a while
+    slot.key = c.key .. below
+    s:say(slot.name, c.name, px(m, 20))
+    s:say(slot.sub, below, px(m, 15))
+    s:say(slot.level, ("%s %.1f"):format(c.difficulty, c.constant), px(m, 17))
+    s:say(slot.grade, c.grade or "New", px(m, c.grade and 22 or 16))
+  end
+  slot.name.color, slot.sub.color = colour, on and BLACK or DIM
+  slot.level.color, slot.grade.color = colour, on and BLACK or ink(c)
 end
 
 -- the rows that show are moved and filled as the list scrolls

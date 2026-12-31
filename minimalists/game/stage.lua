@@ -24,7 +24,7 @@ end
 -- app gives size() for the metrics and guard for what a tap runs. like is something of the game's screen under it
 function stage.open(name, app, like)
   if open then open:close() end
-  local under = like and like:GetComponentInParent(il2cpp.typeof(UE.Canvas)).rootCanvas
+  local under = like and like:GetComponentInParent(UE.Canvas, true).rootCanvas
   -- an overlay is over any canvas of a camera, but not over the overlays with a higher order
   local root, width = ui.screen("minimalists-" .. name, under and under.renderMode == 0 and under.sortingOrder + 1 or ORDER)
   local s = setmetatable({ root = root, W = width, m = app.size(), app = app, laid = {}, font = ui.menuFont(), name = name,
@@ -107,19 +107,36 @@ end
 
 local ALIGN = { l = { 3, 0 }, c = { 4, 0.5 }, r = { 5, 1 } }
 
--- a line of words from, around or up to x, its middle at y. it gets smaller to stay in room, down to 0.68 of its size
+-- gives a Text its words: they get smaller to stay in room, down to 0.68 of size, then lose their end
+local function say(t, text, size, room)
+  t.fontSize, t.text = math.floor(size), text
+  if not room or text == "" then return end
+  local wide = t.preferredWidth
+  if wide <= room then return end
+  t.fontSize = math.floor(size * math.max(0.68, room / wide))
+  while t.preferredWidth > room do
+    local many = utf8.len(text)
+    if not many or many < 2 then return end
+    -- about what fits, at least one less
+    many = math.max(1, math.min(many - 1, math.floor(many * room / t.preferredWidth)))
+    text = text:sub(1, utf8.offset(text, many + 1) - 1):gsub("%s+$", "")
+    t.text = text .. "…"
+  end
+end
+
+-- a line of words from, around or up to x, its middle at y, in room if there's any
 function Stage:words(parent, x, y, size, text, colour, align, room, bold)
   local a = ALIGN[align or "l"]
   local t = ui.text(parent, "minimalists-words", self.font, { x, 1080 - y }, { room or 10, size * 1.5 }, size, a[1], { a[2], 0.5 })
   t.supportRichText = false
   if bold then t.fontStyle = 1 end
-  if room then
-    t.horizontalOverflow, t.verticalOverflow = 0, 0
-    t.resizeTextForBestFit, t.resizeTextMinSize, t.resizeTextMaxSize = true, math.floor(size * 0.68), math.floor(size)
-  end
-  t.color, t.text = colour or { 1, 1, 1, 1 }, text
+  t.color = colour or { 1, 1, 1, 1 }
+  say(t, text, size, room)
   return t
 end
+
+-- other words for one made by words()
+function Stage:say(t, text, size) say(t, text, size, t.transform.sizeDelta.x) end
 
 -- the middle of a leaning rect
 function Stage:middle(r) return r.x + r.w / 2 - r.h * self.m.slope / 2, r.y + r.h / 2 end
@@ -211,7 +228,7 @@ function Stage:lay(real, rect)
   if not real.gameObject.activeInHierarchy then return end
   self.laid[#self.laid + 1] = l
   -- its place in its own canvas, which fills the screen like this one
-  local root = real:GetComponentInParent(il2cpp.typeof(UE.Canvas)).rootCanvas.transform
+  local root = real:GetComponentInParent(UE.Canvas, true).rootCanvas.transform
   local all, own, big, rootBig = root.rect, real.rect, real.lossyScale, root.lossyScale
   local k = all.m_Height / 1080
   local wide = math.max(1, own.m_Width * big.x / rootBig.x)

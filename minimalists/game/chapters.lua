@@ -2,7 +2,7 @@
 local UE = CS.UnityEngine
 local catalog = require("logic.catalog")
 local words, known, names = require("data.words"), require("data.chapters"), require("data.mods")
-local stage = require("game.stage")
+local stage, report = require("game.stage"), require("game.report")
 local chapters = {}
 
 local LEVELS = { "EZ", "HD", "IN", "AT" }
@@ -28,7 +28,8 @@ end
 
 -- whether a card shows something named after a lock
 local function barred(card)
-  local all = card:GetComponentsInChildren(il2cpp.typeof(UE.RectTransform), true)
+  -- only an object takes a type here, a component doesn't
+  local all = card.gameObject:GetComponentsInChildren(il2cpp.typeof(UE.Transform), true)
   for i = 0, #all - 1 do
     local name = all[i].name:lower()
     if name:find("lock") and not name:find("unlock") and all[i].gameObject.activeSelf then return true end
@@ -56,7 +57,7 @@ function chapters.read()
       end)
       if not ok then c.problem = tostring(problem) end
       c.art = ART:format(code, "")
-      c.barred = barred(info)
+      c.barred = report.soft("locks of cards", function() return barred(info) end, false)
       if c.barred then locks = locks + 1 end
       list[#list + 1] = c
     end
@@ -130,6 +131,12 @@ function chapters.tabs()
   end
   table.sort(tabs, function(a, b) return a.x > b.x end)
   return tabs
+end
+
+-- a screen can do without the buttons of others: when they can't be read it has none, and the report tells
+for name, none in pairs({ tabs = {} }) do
+  local read = chapters[name]
+  chapters[name] = function() return report.soft("the " .. name, read, none or nil) end
 end
 
 return chapters

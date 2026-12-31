@@ -3,7 +3,7 @@
 local layout = require("logic.menu_layout")
 local catalog = require("logic.catalog")
 local px = require("logic.metrics").px
-local stage = require("game.stage")
+local stage, report = require("game.stage"), require("game.report")
 local chapters = require("game.chapters")
 local backdrop = require("game.backdrop")
 local background = require("ui.background")
@@ -61,7 +61,7 @@ function Menu:drawStrips()
   for i, r in ipairs(layout.strips(m, #self.groups, self.at)) do
     local part = { picture = s:picture(self.strips, r, self:art(i), i == self.at and 0.62 or 0.35, 0.8) }
     part.labels = s:group("labels", self.front)
-    part.name = s:words(part.labels, 0, 0, px(m, 19), self.groups[i].name, nil, "l", 10, true)
+    part.name = s:words(part.labels, 0, 0, px(m, 19), self.groups[i].name, nil, "l", px(m, 82), true)
     part.count = s:words(part.labels, 0, 0, px(m, 16), tostring(#self.groups[i].chapters), DIM, "l", px(m, 60))
     self.parts[i] = part
   end
@@ -309,7 +309,9 @@ function Menu:drawMods(group)
         self:drawDock()
       end)
     else
-      s:lay(t.real, r)
+      if not report.soft("a button of a mod", function() s:lay(t.real, r); return true end) then
+        s:zone(group, r, function() self.app.classic("This button only works in the game's own menu") end)
+      end
     end
   end
 end

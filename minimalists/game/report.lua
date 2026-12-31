@@ -5,12 +5,27 @@ local report = {}
 
 local FILE = phigrospp.root .. "/report.txt"
 local faults = {}
+local softs = {}
 local described = {} -- the classes told, once as it takes long
 
 function report.fault(where, problem)
   problem = tostring(problem)
   print(("minimalists: %s: %s"):format(where, problem))
   if #faults < 6 then faults[#faults + 1] = where .. ": " .. problem:sub(1, 500) end
+end
+
+local told = {}
+
+-- for what a build of the game may not have and the screens can do without: fn's answer, or other when it fails. it's
+-- in the report once
+function report.soft(name, fn, other)
+  local ok, got = pcall(fn)
+  if ok then return got end
+  if not told[name] then
+    told[name] = tostring(got):match("^[^\n]*"):sub(1, 220)
+    softs[#softs + 1] = ("without %s: %s"):format(name, told[name])
+  end
+  return other
 end
 
 local function try(lines, name, fn)
@@ -36,6 +51,7 @@ function report.write(app)
     end
     if described[name] then lines[#lines + 1] = name .. ": " .. described[name] end
   end
+  for _, f in ipairs(softs) do lines[#lines + 1] = f end
   for _, f in ipairs(faults) do lines[#lines + 1] = "FAULT " .. f end
   local text = table.concat(lines, "\n")
   pcall(phigrospp.write, FILE, text)
