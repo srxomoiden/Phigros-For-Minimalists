@@ -4,10 +4,10 @@ import path from "node:path";
 import { LuaFactory } from "wasmoon";
 
 const root = path.join(import.meta.dirname, "..");
-const files = ["minimalists", "tests"].flatMap((dir) =>
+const files = ["minimalists", "tests", "tools"].flatMap((dir) =>
   fs.readdirSync(path.join(root, dir), { recursive: true })
     .map((f) => dir + "/" + f.replaceAll("\\", "/"))
-    .filter((f) => f.endsWith(".lua") && !f.includes("node_modules")));
+    .filter((f) => f.endsWith(".lua") && !/node_modules|platform-tools/.test(f)));
 const wanted = files.filter((f) => /^tests\/test_\w+\.lua$/.test(f) && path.basename(f).includes(process.argv[2] ?? ""));
 if (!wanted.length) {
   console.error("no test has that name");
