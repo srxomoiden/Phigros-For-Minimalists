@@ -3,13 +3,24 @@ local catalog = {}
 
 local ORDER = { "Main story", "Side story", "Collab", "Artist", "Library", "Other" }
 
--- list = { { code, title, count, locked, art } } in the game's order, known = data/chapters.lua. the groups that have a
--- chapter, in ORDER
+-- the group a chapter's code or titles tell, by data/words.lua
+function catalog.guess(words, ...)
+  local texts = {}
+  for i = 1, select("#", ...) do texts[#texts + 1] = (select(i, ...) or ""):lower() end
+  for _, group in ipairs(words) do
+    for _, pattern in ipairs(group[2]) do
+      for _, text in ipairs(texts) do if text:find(pattern) then return group[1] end end
+    end
+  end
+end
+
+-- list = { { code, title, count, locked, art, group = the one guessed } } in the game's order, known = data/chapters.lua.
+-- the groups that have a chapter, in ORDER
 function catalog.group(list, known)
   local by = {}
   for at, c in ipairs(list) do
     local k = known[c.code] or {}
-    local name = k.group or "Other"
+    local name = k.group or c.group or "Other"
     by[name] = by[name] or {}
     table.insert(by[name], {
       code = c.code, title = k.title or c.title, count = c.count, locked = c.locked, art = c.art,

@@ -56,7 +56,16 @@ function kit.run(file)
   local ok, e = xpcall(dofile, debug.traceback, file)
   if not ok then tests, problems[1] = {}, json(file .. ": " .. e) end
   for _, t in ipairs(tests) do
+    -- one that never ends is told, with where it was
+    local start = os.clock()
+    debug.sethook(function()
+      if os.clock() - start > 15 then
+        start = math.huge
+        error("takes more than 15 seconds")
+      end
+    end, "", 1000000)
     ok, e = xpcall(t.fn, debug.traceback)
+    debug.sethook()
     if ok then passed = passed + 1 else problems[#problems + 1] = json(("FAIL %s\n    %s"):format(t.name, e)) end
   end
   return ("[%d,[%s]]"):format(passed, table.concat(problems, ","))
