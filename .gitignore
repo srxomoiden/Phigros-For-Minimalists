@@ -1,0 +1,8 @@
+# test tools, installed with `npm ci` in tests/
+node_modules/
+# from github.com/ggmolly/PhigrosPlusPlus (scripts/mod.mjs), under its own licence
+tools/mod.mjs
+# Android platform-tools
+tools/platform-tools/
+# working notes
+.superpowers/
